@@ -8,7 +8,7 @@ ID o IP di impianti reali: il progetto e' pensato per essere condiviso.
 Integrazione **separata** `risco_plus` (da pubblicare su GitHub/HACS), nata dalla copia
 dell'integrazione core `risco` di **HA 2026.10.2** (`pyrisco==0.8.1`) con funzioni aggiuntive,
 tutte opzionali. Fino alla 2026.10.2.4 era un override del dominio `risco`: le vecchie
-opzioni sono ancora lette. Manifest: `version` semver (oggi 1.0.4), `codeowners`/`documentation`/
+opzioni sono ancora lette. Manifest: `version` semver (oggi 1.0.5), `codeowners`/`documentation`/
 `issue_tracker` con l'utente GitHub `domotica-lab`.
 - `migrate.py` + passo `migrate` del config flow: copia dati/opzioni di una entry `risco`
   (`CONF_MIGRATED_FROM` nei data), al primo avvio disattiva la vecchia entry e sposta
@@ -59,7 +59,7 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.0.4), `codeowners`
     gruppo, chiavi "#id" nella mappa di `zone_groups`) + vecchio testo `zone_groups`. Codice errato -> `ServiceValidationError`
     (`invalid_code`), i test di serie sono adattati.
 - `custom_components/risco_plus/frontend/risco-plus-card.js` - scheda Lovelace (vanilla JS, shadow DOM, **solo ASCII**,
-  testi it/en in `TESTI`). Registra `risco-plus-card` e l'alias `risco-casa-card`; editor visuale `risco-plus-card-editor` (ha-form di HA, `getStubConfig` sceglie il primo allarme con `armed_groups`).
+  testi it/en in `TESTI`). Registra `risco-plus-card` e l'alias `risco-casa-card`; editor visuale `risco-plus-card-editor` (ha-form di HA, `getStubConfig` sceglie il primo allarme con `armed_groups`); sezione Interazioni: `tap_action`/`hold_action`/`double_tap_action` sullo scudo (selettore `ui_action`, evento `hass-action`; di serie tap = more-info; `#...` gestito a mano per i popup; vecchia `icon_navigation` = tap navigate).
   Legge `armed_groups` (fallback `gruppi_inseriti`). Il codice usa la finestra
   ORIGINALE di HA (`loadCardHelpers().showEnterCodeDialog`); il tastierino interno e' solo
   riserva: non ridisegnarlo a mano, deve restare identico all'originale.

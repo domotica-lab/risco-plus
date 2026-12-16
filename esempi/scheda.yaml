@@ -3,7 +3,9 @@ type: custom:risco-plus-card
 entity: alarm_control_panel.allarme
 # facoltativi:
 # name: Allarme
-# icon_navigation: "#sensori"   # tocco sullo scudo: apre un popup o una pagina
+# tap_action:                     # tocco sullo scudo (di serie: finestra dell'allarme)
+#   action: navigate              # anche hold_action e double_tap_action
+#   navigation_path: "#sensori"   # apre un popup o una pagina
 # labels:
 #   A: Primo piano
 #   B: Balconi

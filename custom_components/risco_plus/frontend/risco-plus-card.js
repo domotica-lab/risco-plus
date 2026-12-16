@@ -8,7 +8,9 @@
  *   type: custom:risco-plus-card        (anche custom:risco-casa-card)
  *   entity: alarm_control_panel.allarme
  *   name: Allarme                       (facoltativo)
- *   icon_navigation: "#sensori"         (facoltativo: tocco sullo scudo)
+ *   tap_action:                         (facoltativo: tocco sullo scudo,
+ *     action: navigate                   come nelle schede di HA; anche
+ *     navigation_path: "#sensori"        hold_action e double_tap_action)
  *   labels:                             (facoltativo: nomi sotto le lettere;
  *     A: Primo piano                     se manca usa i "Nomi dei gruppi" delle opzioni)
  */
@@ -45,7 +47,8 @@ const TESTI = {
     need_entity: "Specifica 'entity' (alarm_control_panel)",
     description: "Allarme Risco con gruppi A-D, totale e codice",
     ed_entity: "Allarme", ed_name: "Titolo", ed_name_help: "Se vuoto: \"Allarme\"",
-    ed_nav: "Tocco sullo scudo", ed_nav_help: "Facoltativo: pagina da aprire, ad es. /lovelace/sensori o #sensori",
+    ed_interactions: "Interazioni", ed_tap: "Azione al tocco", ed_hold: "Azione alla pressione prolungata",
+    ed_double_tap: "Azione al doppio tocco",
     ed_labels: "Nomi dei gruppi", ed_group: "Gruppo {g}",
     ed_labels_help: "Facoltativi: se vuoti si usano i nomi delle opzioni di Risco Plus",
   },
@@ -64,7 +67,8 @@ const TESTI = {
     need_entity: "Set 'entity' (alarm_control_panel)",
     description: "Risco alarm with groups A-D, full arm and code",
     ed_entity: "Alarm", ed_name: "Title", ed_name_help: "If empty: \"Alarm\"",
-    ed_nav: "Tap on the shield", ed_nav_help: "Optional: page to open, e.g. /lovelace/sensors or #sensors",
+    ed_interactions: "Interactions", ed_tap: "Tap behavior", ed_hold: "Hold behavior",
+    ed_double_tap: "Double tap behavior",
     ed_labels: "Group names", ed_group: "Group {g}",
     ed_labels_help: "Optional: if empty the names from the Risco Plus options are used",
   },
@@ -90,6 +94,19 @@ class RiscoCasaCard extends HTMLElement {
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
+      this.shadowRoot.addEventListener("pointerdown", (ev) => this._premiScudo(ev));
+      for (const tipo of ["pointerup", "pointercancel", "pointerleave"]) {
+        this.shadowRoot.addEventListener(tipo, () => clearTimeout(this._timerTenuta), true);
+      }
+      this.shadowRoot.addEventListener("keydown", (ev) => {
+        if ((ev.key === "Enter" || ev.key === " ") && ev.target.closest("[data-azione=scudo]")) {
+          ev.preventDefault();
+          this._eseguiAzione("tap");
+        }
+      });
+      this.shadowRoot.addEventListener("contextmenu", (ev) => {
+        if (ev.target.closest("[data-azione=scudo]") && this._azioneScudo("hold")) ev.preventDefault();
+      });
     }
     this._render();
   }
@@ -241,21 +258,73 @@ class RiscoCasaCard extends HTMLElement {
     this._render();
   }
 
+  /* ---------- interazioni sullo scudo (come le schede di HA) ---------- */
+
+  // azione configurata per tap / hold / double_tap (null = nessuna)
+  _azioneScudo(tipo) {
+    let a = this._config[`${tipo}_action`];
+    if (!a && tipo === "tap") {
+      // vecchia opzione icon_navigation, altrimenti la finestra dell'entita'
+      a = this._config.icon_navigation
+        ? { action: "navigate", navigation_path: this._config.icon_navigation }
+        : { action: "more-info" };
+    }
+    return a && a.action && a.action !== "none" ? a : null;
+  }
+
+  _premiScudo(ev) {
+    if (!ev.target.closest("[data-azione=scudo]") || !this._azioneScudo("hold")) return;
+    this._tenutaEseguita = false;
+    clearTimeout(this._timerTenuta);
+    this._timerTenuta = setTimeout(() => {
+      this._tenutaEseguita = true;
+      this._eseguiAzione("hold");
+    }, 500);
+  }
+
+  _eseguiAzione(tipo) {
+    const azione = this._azioneScudo(tipo);
+    if (!azione) return;
+    // "#sensori": resta sulla stessa pagina (per schede a comparsa come bubble-card)
+    if (azione.action === "navigate" && String(azione.navigation_path || "").startsWith("#") && !azione.confirmation) {
+      window.history.pushState(null, "", window.location.pathname + window.location.search + azione.navigation_path);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      return;
+    }
+    // tutto il resto lo gestisce Home Assistant (conferma, more-info, azioni, url...)
+    this.dispatchEvent(new CustomEvent("hass-action", {
+      bubbles: true,
+      composed: true,
+      detail: { config: { entity: this._config.entity, [`${tipo}_action`]: azione }, action: tipo },
+    }));
+  }
+
   _click(ev) {
     const el = ev.target.closest("[data-azione]");
     if (!el || el.disabled) return;
     const azione = el.dataset.azione;
 
-    if (azione === "sensori") {
-      const dest = this._config.icon_navigation;
-      if (!dest) return;
-      if (dest.startsWith("#")) {
-        window.history.pushState(null, "", window.location.pathname + window.location.search + dest);
-      } else {
-        window.history.pushState(null, "", dest);
+    if (azione === "scudo") {
+      // dopo una pressione prolungata il click non conta
+      if (this._tenutaEseguita) {
+        this._tenutaEseguita = false;
+        return;
       }
-      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      if (this._azioneScudo("double_tap")) {
+        if (this._timerDoppio) {
+          clearTimeout(this._timerDoppio);
+          this._timerDoppio = null;
+          this._eseguiAzione("double_tap");
+        } else {
+          this._timerDoppio = setTimeout(() => {
+            this._timerDoppio = null;
+            this._eseguiAzione("tap");
+          }, 250);
+        }
+      } else {
+        this._eseguiAzione("tap");
+      }
       return;
     }
 
@@ -547,6 +616,7 @@ class RiscoCasaCard extends HTMLElement {
           ? `<div class="info errore">${this._t("no_plus")}</div>`
           : "";
 
+    const interattivo = ["tap", "hold", "double_tap"].some((t) => this._azioneScudo(t));
     this.shadowRoot.innerHTML = `
       <style>
         :host {
@@ -758,7 +828,7 @@ class RiscoCasaCard extends HTMLElement {
       </style>
       <ha-card>
         <div class="testa">
-          <div ${this._config.icon_navigation ? `data-azione="sensori" role="button" title="${this._t("sensors")}"` : ""} class="scudo ${this._config.icon_navigation ? "cliccabile" : ""} ${stato === "triggered" ? "allarme" : ""} ${occupato || ["arming", "disarming", "pending"].includes(stato) ? "attesa" : ""}"><ha-icon icon="${occupato ? "mdi:shield-sync" : info.icona}"></ha-icon></div>
+          <div ${interattivo ? `data-azione="scudo" role="button" tabindex="0"` : ""} class="scudo ${interattivo ? "cliccabile" : ""} ${stato === "triggered" ? "allarme" : ""} ${occupato || ["arming", "disarming", "pending"].includes(stato) ? "attesa" : ""}"><ha-icon icon="${occupato ? "mdi:shield-sync" : info.icona}"></ha-icon></div>
           <div>
             <div class="nome">${this._config.name || this._t("name")}</div>
             <div class="sotto">${sottotitolo}</div>
@@ -797,7 +867,6 @@ class RiscoPlusCardEditor extends HTMLElement {
     return [
       { name: "entity", required: true, selector: { entity: { filter: { domain: "alarm_control_panel" } } } },
       { name: "name", selector: { text: {} } },
-      { name: "icon_navigation", selector: { text: {} } },
       {
         type: "expandable",
         name: "labels",
@@ -805,6 +874,18 @@ class RiscoPlusCardEditor extends HTMLElement {
         icon: "mdi:label-outline",
         schema: [
           { type: "grid", name: "", schema: GRUPPI.map((g) => ({ name: g, selector: { text: {} } })) },
+        ],
+      },
+      {
+        type: "expandable",
+        name: "",
+        flatten: true,
+        title: this._t("ed_interactions"),
+        icon: "mdi:gesture-tap",
+        schema: [
+          { name: "tap_action", selector: { ui_action: { default_action: "more-info" } } },
+          { name: "hold_action", selector: { ui_action: { default_action: "none" } } },
+          { name: "double_tap_action", selector: { ui_action: { default_action: "none" } } },
         ],
       },
     ];
@@ -824,21 +905,30 @@ class RiscoPlusCardEditor extends HTMLElement {
       this._form = document.createElement("ha-form");
       this._form.computeLabel = (s) =>
         GRUPPI.includes(s.name) ? this._t("ed_group", { g: s.name })
-          : { entity: this._t("ed_entity"), name: this._t("ed_name"), icon_navigation: this._t("ed_nav") }[s.name] || s.name;
+          : {
+            entity: this._t("ed_entity"), name: this._t("ed_name"), tap_action: this._t("ed_tap"),
+            hold_action: this._t("ed_hold"), double_tap_action: this._t("ed_double_tap"),
+          }[s.name] || s.name;
       this._form.computeHelper = (s) =>
-        ({ name: this._t("ed_name_help"), icon_navigation: this._t("ed_nav_help") }[s.name]);
+        ({ name: this._t("ed_name_help") }[s.name]);
       this._form.addEventListener("value-changed", (ev) => this._cambiato(ev.detail.value));
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
-    this._form.data = { ...this._config, labels: { ...(this._config.labels || {}) } };
+    const dati = { ...this._config, labels: { ...(this._config.labels || {}) } };
+    // la vecchia opzione icon_navigation compare come "Azione al tocco"
+    if (dati.icon_navigation && !dati.tap_action) {
+      dati.tap_action = { action: "navigate", navigation_path: dati.icon_navigation };
+    }
+    this._form.data = dati;
     this._form.schema = this._schema();
   }
 
   _cambiato(valore) {
     // tiene la configurazione pulita: niente campi vuoti nello YAML
     const nuova = { type: this._config.type || "custom:risco-plus-card" };
-    for (const chiave of ["entity", "name", "icon_navigation"]) {
+    const campi = ["entity", "name", "labels", "tap_action", "hold_action", "double_tap_action", "icon_navigation"];
+    for (const chiave of ["entity", "name"]) {
       if (valore[chiave]) nuova[chiave] = valore[chiave];
     }
     const labels = {};
@@ -847,8 +937,13 @@ class RiscoPlusCardEditor extends HTMLElement {
       if (v && String(v).trim()) labels[g] = v;
     }
     if (Object.keys(labels).length) nuova.labels = labels;
+    for (const chiave of ["tap_action", "hold_action", "double_tap_action"]) {
+      if (valore[chiave] && valore[chiave].action) nuova[chiave] = valore[chiave];
+    }
+    // icon_navigation diventa tap_action: la si tiene solo se tap_action manca
+    if (this._config.icon_navigation && !nuova.tap_action) nuova.icon_navigation = this._config.icon_navigation;
     for (const [k, v] of Object.entries(this._config)) {
-      if (!(k in nuova) && !["entity", "name", "icon_navigation", "labels"].includes(k)) nuova[k] = v;
+      if (!(k in nuova) && !campi.includes(k)) nuova[k] = v;
     }
     this._config = nuova;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: nuova }, bubbles: true, composed: true }));
