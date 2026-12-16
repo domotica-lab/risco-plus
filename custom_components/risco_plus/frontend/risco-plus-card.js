@@ -44,6 +44,10 @@ const TESTI = {
     no_plus: "Inserimento a gruppi non disponibile (integrazione Risco Plus non attiva). Funzionano Totale e Disinserisci.",
     need_entity: "Specifica 'entity' (alarm_control_panel)",
     description: "Allarme Risco con gruppi A-D, totale e codice",
+    ed_entity: "Allarme", ed_name: "Titolo", ed_name_help: "Se vuoto: \"Allarme\"",
+    ed_nav: "Tocco sullo scudo", ed_nav_help: "Facoltativo: pagina da aprire, ad es. /lovelace/sensori o #sensori",
+    ed_labels: "Nomi dei gruppi", ed_group: "Gruppo {g}",
+    ed_labels_help: "Facoltativi: se vuoti si usano i nomi delle opzioni di Risco Plus",
   },
   en: {
     disarmed: "Disarmed", armed_away: "Armed away", armed: "Armed",
@@ -59,6 +63,10 @@ const TESTI = {
     no_plus: "Group arming not available (Risco Plus integration not active). Full and Disarm still work.",
     need_entity: "Set 'entity' (alarm_control_panel)",
     description: "Risco alarm with groups A-D, full arm and code",
+    ed_entity: "Alarm", ed_name: "Title", ed_name_help: "If empty: \"Alarm\"",
+    ed_nav: "Tap on the shield", ed_nav_help: "Optional: page to open, e.g. /lovelace/sensors or #sensors",
+    ed_labels: "Group names", ed_group: "Group {g}",
+    ed_labels_help: "Optional: if empty the names from the Risco Plus options are used",
   },
 };
 
@@ -72,7 +80,7 @@ class RiscoCasaCard extends HTMLElement {
     if (!config || !config.entity) {
       throw new Error(TESTI[lingua(null)].need_entity);
     }
-    this._config = { labels: {}, ...config };
+    this._config = { ...config, labels: config.labels || {} };
     this._selezionati = new Set();
     this._tastierino = false;
     this._codice = "";
@@ -122,6 +130,18 @@ class RiscoCasaCard extends HTMLElement {
 
   getCardSize() {
     return 5;
+  }
+
+  // editor visuale
+  static getConfigElement() {
+    return document.createElement("risco-plus-card-editor");
+  }
+
+  // configurazione di partenza: il primo allarme (meglio se di Risco Plus)
+  static getStubConfig(hass) {
+    const allarmi = Object.keys((hass && hass.states) || {}).filter((e) => e.startsWith("alarm_control_panel."));
+    const plus = allarmi.find((e) => "armed_groups" in hass.states[e].attributes);
+    return { entity: plus || allarmi[0] || "alarm_control_panel.allarme" };
   }
 
   getGridOptions() {
@@ -753,6 +773,92 @@ class RiscoCasaCard extends HTMLElement {
   }
 }
 
+/* ---------- editor visuale (componenti originali di HA) ---------- */
+
+class RiscoPlusCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = { ...config };
+    this._aggiorna();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._aggiorna();
+  }
+
+  _t(chiave, valori = {}) {
+    const tabella = TESTI[lingua(this._hass)];
+    let testo = tabella[chiave] !== undefined ? tabella[chiave] : TESTI.en[chiave] || chiave;
+    for (const [k, v] of Object.entries(valori)) testo = testo.replace(`{${k}}`, v);
+    return testo;
+  }
+
+  _schema() {
+    return [
+      { name: "entity", required: true, selector: { entity: { filter: { domain: "alarm_control_panel" } } } },
+      { name: "name", selector: { text: {} } },
+      { name: "icon_navigation", selector: { text: {} } },
+      {
+        type: "expandable",
+        name: "labels",
+        title: this._t("ed_labels"),
+        icon: "mdi:label-outline",
+        schema: [
+          { type: "grid", name: "", schema: GRUPPI.map((g) => ({ name: g, selector: { text: {} } })) },
+        ],
+      },
+    ];
+  }
+
+  async _aggiorna() {
+    if (!this._config || !this._hass) return;
+    if (!this._form) {
+      if (!customElements.get("ha-form") && window.loadCardHelpers) {
+        // carica i componenti dell'editor di HA se non sono ancora pronti
+        const helpers = await window.loadCardHelpers();
+        const c = await helpers.createCardElement({ type: "entities", entities: [] });
+        if (c && c.constructor.getConfigElement) await c.constructor.getConfigElement();
+      }
+      await customElements.whenDefined("ha-form");
+      if (this._form) return this._aggiorna();
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (s) =>
+        GRUPPI.includes(s.name) ? this._t("ed_group", { g: s.name })
+          : { entity: this._t("ed_entity"), name: this._t("ed_name"), icon_navigation: this._t("ed_nav") }[s.name] || s.name;
+      this._form.computeHelper = (s) =>
+        ({ name: this._t("ed_name_help"), icon_navigation: this._t("ed_nav_help") }[s.name]);
+      this._form.addEventListener("value-changed", (ev) => this._cambiato(ev.detail.value));
+      this.appendChild(this._form);
+    }
+    this._form.hass = this._hass;
+    this._form.data = { ...this._config, labels: { ...(this._config.labels || {}) } };
+    this._form.schema = this._schema();
+  }
+
+  _cambiato(valore) {
+    // tiene la configurazione pulita: niente campi vuoti nello YAML
+    const nuova = { type: this._config.type || "custom:risco-plus-card" };
+    for (const chiave of ["entity", "name", "icon_navigation"]) {
+      if (valore[chiave]) nuova[chiave] = valore[chiave];
+    }
+    const labels = {};
+    for (const g of GRUPPI) {
+      const v = valore.labels && valore.labels[g];
+      if (v && String(v).trim()) labels[g] = v;
+    }
+    if (Object.keys(labels).length) nuova.labels = labels;
+    for (const [k, v] of Object.entries(this._config)) {
+      if (!(k in nuova) && !["entity", "name", "icon_navigation", "labels"].includes(k)) nuova[k] = v;
+    }
+    this._config = nuova;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: nuova }, bubbles: true, composed: true }));
+  }
+}
+
+if (!customElements.get("risco-plus-card-editor")) {
+  customElements.define("risco-plus-card-editor", RiscoPlusCardEditor);
+}
+
 // nome nuovo e nome vecchio (per chi usa gia' custom:risco-casa-card)
 if (!customElements.get("risco-plus-card")) {
   customElements.define("risco-plus-card", RiscoCasaCard);
@@ -766,4 +872,6 @@ window.customCards.push({
   type: "risco-plus-card",
   name: "Risco Plus Card",
   description: TESTI[lingua(null)].description,
+  preview: true,
+  documentationURL: "https://github.com/domotica-lab/risco-plus",
 });
