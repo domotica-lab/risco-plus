@@ -11,6 +11,8 @@
  *   tap_action:                         (facoltativo: tocco sullo scudo,
  *     action: navigate                   come nelle schede di HA; anche
  *     navigation_path: "#sensori"        hold_action e double_tap_action)
+ *   show_groups: false                  (facoltativo: impianto senza gruppi,
+ *                                        pulsanti Totale / Parziale / Disinserisci)
  *   labels:                             (facoltativo: nomi sotto le lettere;
  *     A: Primo piano                     se manca usa i "Nomi dei gruppi" delle opzioni)
  */
@@ -40,6 +42,9 @@ const TESTI = {
     confirm: "Tocca per confermare", disarm: "Disinserisci", disarm_title: "Disattiva",
     code: "Codice", close: "Chiudi", sensors: "Sensori",
     arming_groups: "Inserimento {g}\u2026", arming_full: "Inserimento totale\u2026",
+    partial_btn: "Parziale", arming_partial: "Inserimento parziale\u2026",
+    ed_show_groups: "Mostra i gruppi A-D",
+    ed_show_groups_help: "Spegnilo per un impianto senza gruppi: compaiono Totale, Parziale e Disinserisci",
     disarming_now: "Disinserimento\u2026",
     no_change: "Nessuna variazione dalla centrale: controlla il codice o riprova",
     error: "Errore: {e}",
@@ -60,6 +65,9 @@ const TESTI = {
     confirm: "Tap to confirm", disarm: "Disarm", disarm_title: "Disarm",
     code: "Code", close: "Close", sensors: "Sensors",
     arming_groups: "Arming {g}\u2026", arming_full: "Arming away\u2026",
+    partial_btn: "Partial", arming_partial: "Arming home\u2026",
+    ed_show_groups: "Show groups A-D",
+    ed_show_groups_help: "Turn off for a system without groups: Full, Partial and Disarm buttons are shown",
     disarming_now: "Disarming\u2026",
     no_change: "No change from the panel: check the code or try again",
     error: "Error: {e}",
@@ -230,6 +238,7 @@ class RiscoCasaCard extends HTMLElement {
     const stato = this._stato();
     if (ob.tipo === "totale") return stato === "armed_away";
     if (ob.tipo === "disinserisci") return stato === "disarmed";
+    if (ob.tipo === "parziale") return stato.startsWith("armed") && stato !== "armed_away";
     const inseriti = this._inseriti();
     return [...ob.gruppi].every((g) => inseriti.has(g));
   }
@@ -363,6 +372,14 @@ class RiscoCasaCard extends HTMLElement {
       };
       if (this._richiedeCodiceInserimento()) this._chiediCodice("arm", totale);
       else totale();
+    } else if (azione === "parziale") {
+      if (this._stato() !== "disarmed") return;
+      const parziale = (codice) => {
+        this._inAttesa(this._t("arming_partial"), { tipo: "parziale" });
+        this._servizio("alarm_control_panel", "alarm_arm_home", codice ? { code: codice } : {});
+      };
+      if (this._richiedeCodiceInserimento()) this._chiediCodice("arm", parziale);
+      else parziale();
     } else if (azione === "disinserisci") {
       if (this._richiedeCodice()) {
         this._chiediCodice("disarm", (codice) => {
@@ -526,6 +543,9 @@ class RiscoCasaCard extends HTMLElement {
     const gruppiOk = disponibile && modAttiva;
     const inserito = stato.startsWith("armed") || stato === "arming" || stato === "pending" || stato === "triggered";
     const totale = stato === "armed_away";
+    // impianto senza gruppi: niente riga A-D, pulsante Parziale al posto di Inserisci
+    const conGruppi = this._config.show_groups !== false;
+    const puoParziale = !conGruppi && !inserito && !!((this._attr("supported_features") || 0) & 1);
 
     let sottotitolo = info.testo;
     if (stato.startsWith("armed") && !totale) {
@@ -591,7 +611,12 @@ class RiscoCasaCard extends HTMLElement {
     if (!puoTotale) this._confermaTotale = false;
     const azioniHtml = `
       <div class="azioni">
-        ${!totale ? `
+        ${puoParziale ? `
+          <button class="azione verde" data-azione="parziale" ${occupato || !disponibile ? "disabled" : ""}>
+            <ha-icon icon="mdi:shield-half-full"></ha-icon>
+            <span>${this._t("partial_btn")}</span>
+          </button>` : ""}
+        ${conGruppi && !totale ? `
           <button class="azione verde ${nSel ? "attiva" : ""}" data-azione="inserisci" ${nSel && !occupato && gruppiOk ? "" : "disabled"}>
             <ha-icon icon="mdi:shield-plus"></ha-icon>
             <span>${nSel ? this._t("arm_groups", { g: [...this._selezionati].sort().join("+") }) : this._t("arm")}</span>
@@ -612,7 +637,7 @@ class RiscoCasaCard extends HTMLElement {
       ? ""
       : this._messaggio
         ? `<div class="info ${this._messaggio.errore ? "errore" : ""}">${this._messaggio.testo}</div>`
-        : disponibile && !modAttiva
+        : disponibile && !modAttiva && conGruppi
           ? `<div class="info errore">${this._t("no_plus")}</div>`
           : "";
 
@@ -834,7 +859,7 @@ class RiscoCasaCard extends HTMLElement {
             <div class="sotto">${sottotitolo}</div>
           </div>
         </div>
-        <div class="gruppi">${gruppiHtml}</div>
+        ${conGruppi ? `<div class="gruppi">${gruppiHtml}</div>` : ""}
         ${azioniHtml}
         ${tastierinoHtml}
         ${rigaInfo}
@@ -867,7 +892,8 @@ class RiscoPlusCardEditor extends HTMLElement {
     return [
       { name: "entity", required: true, selector: { entity: { filter: { domain: "alarm_control_panel" } } } },
       { name: "name", selector: { text: {} } },
-      {
+      { name: "show_groups", selector: { boolean: {} } },
+      ...(this._config.show_groups === false ? [] : [{
         type: "expandable",
         name: "labels",
         title: this._t("ed_labels"),
@@ -875,7 +901,7 @@ class RiscoPlusCardEditor extends HTMLElement {
         schema: [
           { type: "grid", name: "", schema: GRUPPI.map((g) => ({ name: g, selector: { text: {} } })) },
         ],
-      },
+      }]),
       {
         type: "expandable",
         name: "",
@@ -906,16 +932,17 @@ class RiscoPlusCardEditor extends HTMLElement {
       this._form.computeLabel = (s) =>
         GRUPPI.includes(s.name) ? this._t("ed_group", { g: s.name })
           : {
-            entity: this._t("ed_entity"), name: this._t("ed_name"), tap_action: this._t("ed_tap"),
+            entity: this._t("ed_entity"), name: this._t("ed_name"), show_groups: this._t("ed_show_groups"),
+            tap_action: this._t("ed_tap"),
             hold_action: this._t("ed_hold"), double_tap_action: this._t("ed_double_tap"),
           }[s.name] || s.name;
       this._form.computeHelper = (s) =>
-        ({ name: this._t("ed_name_help") }[s.name]);
+        ({ name: this._t("ed_name_help"), show_groups: this._t("ed_show_groups_help") }[s.name]);
       this._form.addEventListener("value-changed", (ev) => this._cambiato(ev.detail.value));
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
-    const dati = { ...this._config, labels: { ...(this._config.labels || {}) } };
+    const dati = { ...this._config, show_groups: this._config.show_groups !== false, labels: { ...(this._config.labels || {}) } };
     // la vecchia opzione icon_navigation compare come "Azione al tocco"
     if (dati.icon_navigation && !dati.tap_action) {
       dati.tap_action = { action: "navigate", navigation_path: dati.icon_navigation };
@@ -927,10 +954,11 @@ class RiscoPlusCardEditor extends HTMLElement {
   _cambiato(valore) {
     // tiene la configurazione pulita: niente campi vuoti nello YAML
     const nuova = { type: this._config.type || "custom:risco-plus-card" };
-    const campi = ["entity", "name", "labels", "tap_action", "hold_action", "double_tap_action", "icon_navigation"];
+    const campi = ["entity", "name", "show_groups", "labels", "tap_action", "hold_action", "double_tap_action", "icon_navigation"];
     for (const chiave of ["entity", "name"]) {
       if (valore[chiave]) nuova[chiave] = valore[chiave];
     }
+    if (valore.show_groups === false) nuova.show_groups = false;
     const labels = {};
     for (const g of GRUPPI) {
       const v = valore.labels && valore.labels[g];
