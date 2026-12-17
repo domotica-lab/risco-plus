@@ -205,7 +205,7 @@ I test sono quelli dell'integrazione di serie (adattati) più quelli delle funzi
 pip install pytest-homeassistant-custom-component "pyrisco>=0.8.1"
 pytest
 ```
-Provati con Home Assistant 2026.2.3 e Python 3.13 (ambiente di test disponibile): 63 test
+Provati con Home Assistant 2026.2.3 e Python 3.13 (ambiente di test disponibile): 71 test
 superati. Su un Home Assistant 2026.10 reale la prova va fatta installando l'integrazione.
 
 ## Icona

@@ -72,7 +72,7 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.0), `codeowners`
   ORIGINALE di HA (`loadCardHelpers().showEnterCodeDialog`); il tastierino interno e' solo
   riserva: non ridisegnarlo a mano, deve restare identico all'originale.
 - `tests/` - test core adattati + `test_plus.py`. `tests/shim/probatio.py` si usa solo se
-  `probatio` manca (ambienti HA < 2026.10). Eseguire: `pytest` (63 test).
+  `probatio` manca (ambienti HA < 2026.10). Eseguire: `pytest` (71 test; `test_push.py` per gli aggiornamenti in tempo reale).
 - `esempi/` - scheda e automazione di controllo (attributo `armed_groups`).
 
 ## Cose imparate sul campo (centrale LightSYS 2 con modulo IP RW132IP del 2013)
