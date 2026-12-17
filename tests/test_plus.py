@@ -372,6 +372,7 @@ async def test_options_flow_extra(hass: HomeAssistant, panel, setup_risco_cloud)
                 "open_zones_mode": "block_selected",
                 "perimeter_zones": ["1", "3"],
                 "read_from_cloud_cache": True,
+                "cloud_push_updates": True,
             },
             "zone_groups_section": {
                 "zones_group_c": ["1"],
@@ -387,6 +388,7 @@ async def test_options_flow_extra(hass: HomeAssistant, panel, setup_risco_cloud)
     assert entry.options["custom_code"] == "2468"
     assert entry.options["perimeter_zones"] == ["1", "3"]
     assert entry.options["read_from_cloud_cache"] is True
+    assert entry.options["cloud_push_updates"] is True
     assert entry.options["open_zones_mode"] == "block_selected"
     assert entry.options["zones_group_c"] == ["1"]
     assert entry.options["zone_groups"] == "Garage door: D"

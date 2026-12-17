@@ -53,6 +53,7 @@ from .const import (
     CONF_CODE_DISARM_REQUIRED,
     CONF_COMMUNICATION_DELAY,
     CONF_CLOUD_CACHE,
+    CONF_CLOUD_PUSH,
     CONF_CONCURRENCY,
     CONF_CUSTOM_CODE,
     CONF_EXTRA_OPTIONS,
@@ -394,6 +395,10 @@ class RiscoOptionsFlowHandler(OptionsFlow):
                             probatio.Required(
                                 CONF_CLOUD_CACHE,
                                 default=self._data[CONF_CLOUD_CACHE],
+                            ): BooleanSelector(),
+                            probatio.Required(
+                                CONF_CLOUD_PUSH,
+                                default=self._data[CONF_CLOUD_PUSH],
                             ): BooleanSelector(),
                         }
                     ),

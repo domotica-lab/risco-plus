@@ -13,6 +13,7 @@ from pyrisco.cloud.event import Event
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -20,10 +21,13 @@ from pyrisco.cloud.risco_cloud import EVENTS_URL, STATE_URL
 
 from .const import (
     CONF_CLOUD_CACHE,
+    CONF_CLOUD_PUSH,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     EVENTS_INTERVAL,
     EVENTS_INTERVAL_CLOUD_CACHE,
+    PUSH_FALLBACK_INTERVAL,
+    PUSH_REFRESH_COOLDOWN,
 )
 
 LAST_EVENT_STORAGE_VERSION = 1
@@ -34,6 +38,11 @@ _LOGGER = logging.getLogger(__name__)
 def use_cloud_cache(config_entry: ConfigEntry) -> bool:
     """Return True if data must be read from the Risco Cloud copy."""
     return bool(config_entry.options.get(CONF_CLOUD_CACHE, False))
+
+
+def use_cloud_push(config_entry: ConfigEntry) -> bool:
+    """Return True if Risco Cloud push updates (SSE) are enabled."""
+    return bool(config_entry.options.get(CONF_CLOUD_PUSH, False))
 
 
 async def read_cloud_cache(risco: RiscoCloud, url: str, body: dict[str, Any]) -> Any:
@@ -74,16 +83,24 @@ class RiscoDataUpdateCoordinator(DataUpdateCoordinator[Alarm]):
     ) -> None:
         """Initialize global risco data updater."""
         self.risco = risco
+        scan_interval = config_entry.options.get(
+            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        )
+        push = use_cloud_push(config_entry)
+        if push:
+            # Risco Plus: with push updates, polling is only a safety net
+            scan_interval = max(scan_interval, PUSH_FALLBACK_INTERVAL)
         super().__init__(
             hass,
             _LOGGER,
             config_entry=config_entry,
             name=DOMAIN,
-            update_interval=timedelta(
-                seconds=config_entry.options.get(
-                    CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                )
-            ),
+            update_interval=timedelta(seconds=scan_interval),
+            request_refresh_debouncer=Debouncer(
+                hass, _LOGGER, cooldown=PUSH_REFRESH_COOLDOWN, immediate=True
+            )
+            if push
+            else None,
         )
 
     @override

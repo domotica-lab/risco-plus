@@ -8,7 +8,7 @@ ID o IP di impianti reali: il progetto e' pensato per essere condiviso.
 Integrazione **separata** `risco_plus` (da pubblicare su GitHub/HACS), nata dalla copia
 dell'integrazione core `risco` di **HA 2026.10.2** (`pyrisco==0.8.1`) con funzioni aggiuntive,
 tutte opzionali. Fino alla 2026.10.2.4 era un override del dominio `risco`: le vecchie
-opzioni sono ancora lette. Manifest: `version` semver (oggi 1.0.6), `codeowners`/`documentation`/
+opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.0), `codeowners`/`documentation`/
 `issue_tracker` con l'utente GitHub `domotica-lab`.
 - `migrate.py` + passo `migrate` del config flow: copia dati/opzioni di una entry `risco`
   (`CONF_MIGRATED_FROM` nei data), al primo avvio disattiva la vecchia entry e sposta
@@ -38,6 +38,14 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.0.6), `codeowners`
     risposta comando senza partizioni -> refresh del coordinator.
   - `coordinator.py`: opzione `read_from_cloud_cache` -> `fromControlPanel: False`
     (stato ed eventi), eventi ogni 120 s in quel caso.
+  - `push.py`: opzione `cloud_push_updates` (solo cloud, spenta di serie). Ascolta lo stream
+    SSE di Risco Cloud (`SSE_URL` di pyrisco, messaggi `runtimeUpdate`) e, quando cambiano
+    `LastStatusUpdate` / `LastEventUpdated`, chiama `async_request_refresh` dei coordinator:
+    lo stato si legge sempre con `_async_update_data` (rispetta `read_from_cloud_cache`).
+    Non usa `subscribe_states` di pyrisco perche' rilegge con `fromControlPanel: True`
+    (interroga la centrale, problema per il modulo RW132IP). Col push il polling resta come
+    sicurezza ogni `PUSH_FALLBACK_INTERVAL` (300 s) e il debouncer ha cooldown 1 s.
+    Riconnessione con pause crescenti fino a 60 s, nuovo login su 401/403.
   - `config_flow.py`: sezione opzioni `extra_options` (Optional) con selettori
     (password, multi-select zone dal runtime_data, testo multiriga, booleano).
   - `strings.json`, `translations/en.json` (chiavi risolte), `translations/it.json`,
@@ -64,7 +72,7 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.0.6), `codeowners`
   ORIGINALE di HA (`loadCardHelpers().showEnterCodeDialog`); il tastierino interno e' solo
   riserva: non ridisegnarlo a mano, deve restare identico all'originale.
 - `tests/` - test core adattati + `test_plus.py`. `tests/shim/probatio.py` si usa solo se
-  `probatio` manca (ambienti HA < 2026.10). Eseguire: `pytest` (63 test).
+  `probatio` manca (ambienti HA < 2026.10). Eseguire: `pytest` (71 test; `test_push.py` per gli aggiornamenti in tempo reale).
 - `esempi/` - scheda e automazione di controllo (attributo `armed_groups`).
 
 ## Cose imparate sul campo (centrale LightSYS 2 con modulo IP RW132IP del 2013)
@@ -86,6 +94,11 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.0.6), `codeowners`
   con questa copia e riportare solo le differenze.
 
 ## Da fare / idee
-- Verificare sul campo che la copia del cloud segni i sensori aperti (blocco zone).
+- Verificato sul campo (dic 2026): con `read_from_cloud_cache` i sensori si aggiornano.
+- Verificare sul campo che la copia del cloud segni porte/finestre aperte (blocco zone).
+- Verificare sul campo `cloud_push_updates`: arrivano i `runtimeUpdate` per i movimenti dei
+  volumetrici? Funziona insieme a `read_from_cloud_cache`?
+- Intervalli di lettura bassi (es. 5 s) sul cloud sono rischiosi: Risco Cloud ha gia'
+  bloccato lo user agent di HA (home-assistant/core#167776).
 - Notifica quando una zona viene esclusa all'inserimento da app iRISCO (quella da HA c'e' gia').
 - Repository: github.com/domotica-lab/risco-plus. Icona e logo originali in `custom_components/risco_plus/brand/` (icon 256/512, logo e dark_logo 337x128 e @2x 674x256; HA 2026.3+ li legge da li'), stesso stile di domotica-lab/hikvision_axpro_cloud: fondo #293243->#1b2231, scudo bianco, dettaglio rosso #d92d27 (qui 4 quadratini = gruppi, due tonalita'). Non usare il logo Risco (marchio).
