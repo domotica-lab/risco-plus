@@ -1,7 +1,9 @@
 """Risco Plus: real-time updates from Risco Cloud (Server-Sent Events).
 
-Risco Cloud keeps an SSE stream open and sends a "runtimeUpdate" message every
-time the state or the event log of the site changes. We only use it as a
+Risco Cloud keeps an SSE stream open and sends a "runtimeUpdate" message when
+the state of the site (armed, disarmed, alarm) or its event log changes.
+Tested in the field (LightSYS 2, RW132IP): door, window and motion changes do
+NOT send any message, so this does not make zones faster. We only use it as a
 signal: on each change the normal coordinators read the state again, in the way
 chosen in the options (from the panel or from the cloud copy). This way the
 old single-connection IP modules are queried only when something changed,
@@ -52,6 +54,7 @@ class RiscoCloudPushListener:
         self._last_event: str | None = None
         self._warned = False
         self._connected_once = False
+        self._opened = False
 
     def start(self) -> None:
         """Start listening in the background (stopped when the entry unloads)."""
@@ -63,23 +66,30 @@ class RiscoCloudPushListener:
         """Keep the stream open, reconnecting with growing pauses."""
         attempt = 0
         while True:
+            self._opened = False
             try:
                 await self._listen()
-                attempt = 0  # the server closed a working stream: reopen it
-                delay = 1
+                error: Exception | None = None
             except asyncio.CancelledError:
                 raise
-            except aiohttp.ClientResponseError as error:
-                if error.status in (401, 403):
+            except aiohttp.ClientResponseError as err:
+                if err.status in (401, 403):
                     await self._login_again()
-                attempt += 1
-                delay = self._log_failure(error, attempt)
-            except Exception as error:  # noqa: BLE001 - never stop listening
+                error = err
+            except Exception as err:  # noqa: BLE001 - never stop listening
+                error = err
+            if self._opened:
+                # Risco Cloud closes working streams from time to time (often
+                # with an incomplete-payload error): just open it again
+                _LOGGER.debug("Risco Cloud push stream closed: %s", error)
+                attempt = 0
+                delay: float = 1
+            else:
                 attempt += 1
                 delay = self._log_failure(error, attempt)
             await asyncio.sleep(delay)
 
-    def _log_failure(self, error: Exception, attempt: int) -> float:
+    def _log_failure(self, error: Exception | None, attempt: int) -> float:
         """Log a connection problem once, then quietly; return the pause."""
         if not self._warned and attempt >= 3:
             _LOGGER.warning(
@@ -124,6 +134,7 @@ class RiscoCloudPushListener:
             ),
         ) as resp:
             resp.raise_for_status()
+            self._opened = True
             if self._warned or not self._connected_once:
                 _LOGGER.info("Risco Cloud real-time updates connected")
                 self._warned = False

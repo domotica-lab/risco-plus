@@ -40,6 +40,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    MIN_SCAN_INTERVAL,
     CONF_AUTO_BYPASS,
     CONF_GROUP_ZONES,
     CONF_MIGRATED_FROM,
@@ -436,8 +437,13 @@ class RiscoOptionsFlowHandler(OptionsFlow):
                             # pylint: disable-next=home-assistant-config-flow-polling-field
                             probatio.Required(
                                 CONF_SCAN_INTERVAL,
-                                default=self._data[CONF_SCAN_INTERVAL],
-                            ): int,
+                                default=max(
+                                    self._data[CONF_SCAN_INTERVAL], MIN_SCAN_INTERVAL
+                                ),
+                            ): probatio.All(
+                                probatio.Coerce(int),
+                                probatio.Range(min=MIN_SCAN_INTERVAL),
+                            ),
                             probatio.Required(
                                 CONF_CONCURRENCY,
                                 default=self._data[CONF_CONCURRENCY],

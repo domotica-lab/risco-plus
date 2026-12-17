@@ -728,3 +728,102 @@ async def test_no_notification_by_default(
     await hass.async_block_till_done()
     assert events[-1].data["zones"] == ["Kitchen window"]
     assert not hass.data.get("persistent_notification")
+
+
+def _live_alarm(panel, open_zone: int | None) -> MagicMock:
+    """A state read from the panel: same partition, zones as given."""
+    zones = {
+        zone_id: _zone(zone_id, zone.name, triggered=zone_id == open_zone)
+        for zone_id, zone in panel["zones"].items()
+    }
+    alarm = MagicMock(partitions={0: panel["partition"]}, zones=zones)
+    alarm.assumed_control_panel_state = False
+    return alarm
+
+
+@pytest.mark.parametrize(
+    "options", [{"read_from_cloud_cache": True, "open_zones_mode": "block"}]
+)
+async def test_cloud_cache_reads_zones_from_panel_before_arming(
+    hass: HomeAssistant, panel, cloud_config_entry, events
+) -> None:
+    """The cloud copy does not follow the zones: before arming they come from the panel."""
+    with (
+        patch("custom_components.risco_plus.RiscoCloud.login", return_value=True),
+        patch(
+            "custom_components.risco_plus.RiscoCloud.site_uuid",
+            new_callable=PropertyMock(return_value="test-site-uuid"),
+        ),
+        patch(
+            "custom_components.risco_plus.RiscoCloud.site_name",
+            new_callable=PropertyMock(return_value="test-site-name"),
+        ),
+        patch("custom_components.risco_plus.RiscoCloud.close"),
+        patch("custom_components.risco_plus.RiscoCloud.get_events", return_value=[]),
+        patch(
+            "custom_components.risco_plus.coordinator.read_cloud_cache",
+            AsyncMock(return_value={"state": {"status": {}}}),
+        ),
+        patch(
+            "custom_components.risco_plus.coordinator.Alarm",
+            return_value=panel["alarm"],
+        ),
+    ):
+        assert await hass.config_entries.async_setup(cloud_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        # the cloud copy says everything is closed, the panel says the kitchen
+        # window is open: arming is refused
+        with (
+            patch(
+                "custom_components.risco_plus.RiscoCloud.get_state",
+                return_value=_live_alarm(panel, 1),
+            ) as live,
+            patch(
+                "custom_components.risco_plus.RiscoCloud.arm",
+                return_value=panel["alarm"],
+            ) as arm,
+        ):
+            with pytest.raises(HomeAssistantError) as err:
+                await _call(hass, SERVICE_ALARM_ARM_AWAY)
+            assert err.value.translation_placeholders == {"zones": "Kitchen window"}
+            live.assert_awaited_once()
+            arm.assert_not_called()
+
+        # the panel cannot be read: the last known state is used, arming goes on
+        with (
+            patch(
+                "custom_components.risco_plus.RiscoCloud.get_state",
+                side_effect=OperationError("busy"),
+            ),
+            patch(
+                "custom_components.risco_plus.RiscoCloud.arm",
+                return_value=panel["alarm"],
+            ) as arm,
+        ):
+            await _call(hass, SERVICE_ALARM_ARM_AWAY)
+            arm.assert_awaited_once()
+
+
+async def test_scan_interval_minimum(hass: HomeAssistant, panel, setup_risco_cloud) -> None:
+    """Below 10 seconds the options are refused; old values are raised to 10."""
+    from datetime import timedelta  # noqa: PLC0415
+
+    import voluptuous as vol  # noqa: PLC0415
+
+    entry = setup_risco_cloud
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    with pytest.raises(vol.Invalid):
+        await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={
+                "code_arm_required": False,
+                "code_disarm_required": False,
+                "more_options": {"scan_interval": 5, "concurrency": 4},
+            },
+        )
+
+    hass.config_entries.async_update_entry(entry, options={"scan_interval": 5})
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data.cloud_data.coordinator
+    assert coordinator.update_interval == timedelta(seconds=10)

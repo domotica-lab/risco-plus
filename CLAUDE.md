@@ -8,7 +8,7 @@ ID o IP di impianti reali: il progetto e' pensato per essere condiviso.
 Integrazione **separata** `risco_plus` (da pubblicare su GitHub/HACS), nata dalla copia
 dell'integrazione core `risco` di **HA 2026.10.2** (`pyrisco==0.8.1`) con funzioni aggiuntive,
 tutte opzionali. Fino alla 2026.10.2.4 era un override del dominio `risco`: le vecchie
-opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.1), `codeowners`/`documentation`/
+opzioni sono ancora lette. Manifest: `version` semver (oggi 1.2.0), `codeowners`/`documentation`/
 `issue_tracker` con l'utente GitHub `domotica-lab`.
 - `migrate.py` + passo `migrate` del config flow: copia dati/opzioni di una entry `risco`
   (`CONF_MIGRATED_FROM` nei data), al primo avvio disattiva la vecchia entry e sposta
@@ -46,7 +46,15 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.1), `codeowners`
     (interroga la centrale, problema per il modulo RW132IP). Il polling resta all'intervallo
     impostato (in 1.1.0 saliva a 300 s: sul campo i sensori sembravano bloccati, tolto in
     1.1.1); il debouncer ha cooldown 1 s. Log info "real-time updates connected".
-    Riconnessione con pause crescenti fino a 60 s, nuovo login su 401/403.
+    Uno stream che si era aperto e poi si chiude (il cloud lo fa spesso, con
+    TransferEncodingError) si riapre dopo 1 s senza avvisi (`_opened`); solo se non si apre
+    pause crescenti fino a 60 s e un avviso. Nuovo login su 401/403.
+  - `alarm_control_panel.RiscoCloudAlarm._current_zones`: con `read_from_cloud_cache` legge
+    le zone dalla centrale (`get_state`) solo prima di inserire; se fallisce o lo stato e'
+    "presunto" (`assumed_control_panel_state`, ripiego di pyrisco su errore 72) usa
+    l'ultimo stato noto e scrive un avviso.
+  - `MIN_SCAN_INTERVAL` = 10 s: `probatio.Range` nelle opzioni e `max()` nel coordinator
+    (opzioni vecchie con 5 s).
   - `config_flow.py`: sezione opzioni `extra_options` (Optional) con selettori
     (password, multi-select zone dal runtime_data, testo multiriga, booleano).
   - `strings.json`, `translations/en.json` (chiavi risolte), `translations/it.json`,
@@ -73,10 +81,17 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.1), `codeowners`
   ORIGINALE di HA (`loadCardHelpers().showEnterCodeDialog`); il tastierino interno e' solo
   riserva: non ridisegnarlo a mano, deve restare identico all'originale.
 - `tests/` - test core adattati + `test_plus.py`. `tests/shim/probatio.py` si usa solo se
-  `probatio` manca (ambienti HA < 2026.10). Eseguire: `pytest` (71 test; `test_push.py` per gli aggiornamenti in tempo reale).
+  `probatio` manca (ambienti HA < 2026.10). Eseguire: `pytest` (75 test; `test_push.py` per gli aggiornamenti in tempo reale).
 - `esempi/` - scheda e automazione di controllo (attributo `armed_groups`).
 
 ## Cose imparate sul campo (centrale LightSYS 2 con modulo IP RW132IP del 2013)
+- (17 dic 2026) La copia del cloud (`fromControlPanel: False`) NON segue le zone: finestre
+  aperte e movimenti non cambiano nulla, `LastStatusUpdate` resta fermo. Segue lo stato
+  dell'allarme. Senza copia (lettura dalla centrale ogni 30 s) i volumetrici si vedono.
+- (17 dic 2026) Lo stream SSE si apre (`runtimeUpdate` iniziale con `LastStatusUpdate` e
+  `LastEventUpdated`), ma 4 movimenti e 2 finestre non hanno mandato nessun messaggio:
+  il push serve solo per inserimento/disinserimento/allarme. Il cloud chiude lo stream
+  ogni tanto con TransferEncodingError.
 - Il modulo IP gestisce una connessione alla volta: porta locale 1000 chiusa se c'e' il
   cloud; la lettura in diretta del core (`fromControlPanel: True`) faceva rifiutare l'app
   iRISCO -> da qui l'opzione `read_from_cloud_cache`.
@@ -95,10 +110,9 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.1), `codeowners`
   con questa copia e riportare solo le differenze.
 
 ## Da fare / idee
-- Verificato sul campo (dic 2026): con `read_from_cloud_cache` i sensori si aggiornano.
-- Verificare sul campo che la copia del cloud segni porte/finestre aperte (blocco zone).
-- Verificare sul campo `cloud_push_updates`: arrivano i `runtimeUpdate` per i movimenti dei
-  volumetrici? Funziona insieme a `read_from_cloud_cache`?
+- Verificare sul campo che il push arrivi davvero all'inserimento/disinserimento.
+- Verificare sul campo quanto spesso l'app iRISCO da' errore con lettura dalla centrale
+  ogni 15-30 s (modulo RW132IP).
 - Intervalli di lettura bassi (es. 5 s) sul cloud sono rischiosi: Risco Cloud ha gia'
   bloccato lo user agent di HA (home-assistant/core#167776).
 - Notifica quando una zona viene esclusa all'inserimento da app iRISCO (quella da HA c'e' gia').
