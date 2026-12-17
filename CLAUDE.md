@@ -8,7 +8,7 @@ ID o IP di impianti reali: il progetto e' pensato per essere condiviso.
 Integrazione **separata** `risco_plus` (da pubblicare su GitHub/HACS), nata dalla copia
 dell'integrazione core `risco` di **HA 2026.10.2** (`pyrisco==0.8.1`) con funzioni aggiuntive,
 tutte opzionali. Fino alla 2026.10.2.4 era un override del dominio `risco`: le vecchie
-opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.0), `codeowners`/`documentation`/
+opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.1), `codeowners`/`documentation`/
 `issue_tracker` con l'utente GitHub `domotica-lab`.
 - `migrate.py` + passo `migrate` del config flow: copia dati/opzioni di una entry `risco`
   (`CONF_MIGRATED_FROM` nei data), al primo avvio disattiva la vecchia entry e sposta
@@ -43,8 +43,9 @@ opzioni sono ancora lette. Manifest: `version` semver (oggi 1.1.0), `codeowners`
     `LastStatusUpdate` / `LastEventUpdated`, chiama `async_request_refresh` dei coordinator:
     lo stato si legge sempre con `_async_update_data` (rispetta `read_from_cloud_cache`).
     Non usa `subscribe_states` di pyrisco perche' rilegge con `fromControlPanel: True`
-    (interroga la centrale, problema per il modulo RW132IP). Col push il polling resta come
-    sicurezza ogni `PUSH_FALLBACK_INTERVAL` (300 s) e il debouncer ha cooldown 1 s.
+    (interroga la centrale, problema per il modulo RW132IP). Il polling resta all'intervallo
+    impostato (in 1.1.0 saliva a 300 s: sul campo i sensori sembravano bloccati, tolto in
+    1.1.1); il debouncer ha cooldown 1 s. Log info "real-time updates connected".
     Riconnessione con pause crescenti fino a 60 s, nuovo login su 401/403.
   - `config_flow.py`: sezione opzioni `extra_options` (Optional) con selettori
     (password, multi-select zone dal runtime_data, testo multiriga, booleano).

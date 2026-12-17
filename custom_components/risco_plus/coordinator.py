@@ -26,7 +26,6 @@ from .const import (
     DOMAIN,
     EVENTS_INTERVAL,
     EVENTS_INTERVAL_CLOUD_CACHE,
-    PUSH_FALLBACK_INTERVAL,
     PUSH_REFRESH_COOLDOWN,
 )
 
@@ -86,10 +85,8 @@ class RiscoDataUpdateCoordinator(DataUpdateCoordinator[Alarm]):
         scan_interval = config_entry.options.get(
             CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
         )
+        # Risco Plus: push updates only add immediate reads, polling stays as set
         push = use_cloud_push(config_entry)
-        if push:
-            # Risco Plus: with push updates, polling is only a safety net
-            scan_interval = max(scan_interval, PUSH_FALLBACK_INTERVAL)
         super().__init__(
             hass,
             _LOGGER,

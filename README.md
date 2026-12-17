@@ -128,9 +128,10 @@ La prima volta il sito *my.home-assistant.io* chiede l'indirizzo del tuo Home As
   - **Aggiornamenti in tempo reale da Risco Cloud** (prova, solo Risco Cloud): Home Assistant
     resta collegato a Risco Cloud, che lo avvisa appena cambia qualcosa (un sensore, un
     inserimento). Solo allora lo stato viene riletto, nel modo scelto sopra (dalla centrale o
-    dalla copia del cloud). Così i sensori di movimento si vedono subito e non servono letture
-    ogni pochi secondi. Con l'opzione accesa la lettura normale resta come sicurezza, ma al
-    massimo ogni 5 minuti. Se il collegamento si interrompe, si riapre da solo.
+    dalla copia del cloud). La lettura normale continua con l'intervallo impostato, quindi
+    se gli avvisi non arrivano non si perde niente. Nei registri compare "Risco Cloud
+    real-time updates connected" quando il collegamento è attivo; se si interrompe, si
+    riapre da solo.
 
 Dopo la prima schermata ce ne sono due per le **modalità**:
 1. **Stati Risco → stati di Home Assistant**: lo stato da mostrare per Totale, Parziale e

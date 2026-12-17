@@ -167,8 +167,6 @@ COMMAND_RETRY_DELAY = 4
 EVENTS_INTERVAL = 60
 EVENTS_INTERVAL_CLOUD_CACHE = 120
 # Aggiornamenti in tempo reale (CONF_CLOUD_PUSH)
-# lettura di sicurezza anche col push attivo (secondi), se un avviso va perso
-PUSH_FALLBACK_INTERVAL = 300
 # senza nessun messaggio per tanto tempo la connessione viene riaperta (secondi)
 PUSH_READ_TIMEOUT = 600
 # attesa massima tra un tentativo di riconnessione e l'altro (secondi)

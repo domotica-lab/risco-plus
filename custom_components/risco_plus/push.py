@@ -51,6 +51,7 @@ class RiscoCloudPushListener:
         self._last_status: str | None = None
         self._last_event: str | None = None
         self._warned = False
+        self._connected_once = False
 
     def start(self) -> None:
         """Start listening in the background (stopped when the entry unloads)."""
@@ -83,7 +84,7 @@ class RiscoCloudPushListener:
         if not self._warned and attempt >= 3:
             _LOGGER.warning(
                 "Risco Cloud real-time updates unavailable (%s): retrying, the "
-                "state is still read every few minutes",
+                "state is still read at the normal interval",
                 error,
             )
             self._warned = True
@@ -123,9 +124,10 @@ class RiscoCloudPushListener:
             ),
         ) as resp:
             resp.raise_for_status()
-            if self._warned:
-                _LOGGER.info("Risco Cloud real-time updates available again")
+            if self._warned or not self._connected_once:
+                _LOGGER.info("Risco Cloud real-time updates connected")
                 self._warned = False
+                self._connected_once = True
             # something may have changed while the stream was closed
             await self._coordinator.async_request_refresh()
             event_type: str | None = None
@@ -150,6 +152,7 @@ class RiscoCloudPushListener:
             return
         if not isinstance(update, dict) or update.get("IsOffline"):
             return
+        _LOGGER.debug("Risco Cloud push: %s", update)
         status = update.get("LastStatusUpdate")
         if status and status != self._last_status:
             self._last_status = status
