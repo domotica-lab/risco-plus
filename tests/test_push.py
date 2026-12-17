@@ -8,7 +8,6 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.risco_plus.const import PUSH_FALLBACK_INTERVAL
 from custom_components.risco_plus.push import RiscoCloudPushListener
 
 
@@ -116,7 +115,7 @@ async def test_listen_reads_the_stream() -> None:
 async def test_push_option_starts_listener(
     hass: HomeAssistant, two_zone_cloud, cloud_config_entry, events
 ) -> None:
-    """With the option on, the listener starts and polling becomes a safety net."""
+    """With the option on, the listener starts and polling stays as set."""
     with (
         patch("custom_components.risco_plus.RiscoCloud.login", return_value=True),
         patch("custom_components.risco_plus.RiscoCloud.close"),
@@ -129,7 +128,7 @@ async def test_push_option_starts_listener(
         await hass.async_block_till_done()
     start.assert_called_once()
     coordinator = cloud_config_entry.runtime_data.cloud_data.coordinator
-    assert coordinator.update_interval == timedelta(seconds=PUSH_FALLBACK_INTERVAL)
+    assert coordinator.update_interval == timedelta(seconds=30)
 
 
 async def test_push_option_off_by_default(
