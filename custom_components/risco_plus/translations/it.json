@@ -137,7 +137,8 @@
               "open_zones_mode": "Con zone aperte all'inserimento",
               "persistent_notifications": "Mostra anche una notifica in Home Assistant",
               "perimeter_zones": "Zone scelte",
-              "read_from_cloud_cache": "Leggi lo stato dalla copia di Risco Cloud (per moduli IP vecchi)"
+              "read_from_cloud_cache": "Leggi lo stato dalla copia di Risco Cloud (per moduli IP vecchi)",
+              "cloud_push_updates": "Aggiornamenti in tempo reale da Risco Cloud (prova)"
             },
             "data_description": {
               "custom_code": "Se compilato, vale solo questo codice (al posto del PIN dell'integrazione) e viene sempre chiesto per disinserire.",
@@ -146,7 +147,8 @@
               "open_zones_mode": "Cosa fare se una zona è aperta quando si inserisce da Home Assistant (scheda, pannello allarme, automazioni, voce).",
               "persistent_notifications": "Il messaggio sulla scheda compare comunque. Gli eventi risco_arming_refused e risco_zones_bypassed partono sempre, per le tue automazioni.",
               "perimeter_zones": "Servono solo per le ultime due scelte qui sopra. Con \"Non inserire e avvisa, se è aperta una zona dei gruppi\" non serve sceglierle: vengono controllate tutte.",
-              "read_from_cloud_cache": "Home Assistant smette di interrogare la centrale a ogni aggiornamento. Usalo se l'app iRISCO dà errori di connessione mentre Home Assistant è acceso."
+              "read_from_cloud_cache": "Home Assistant smette di interrogare la centrale a ogni aggiornamento. Usalo se l'app iRISCO dà errori di connessione mentre Home Assistant è acceso.",
+              "cloud_push_updates": "Risco Cloud avvisa Home Assistant appena qualcosa cambia, invece di aspettare la lettura successiva. Lo stato viene poi letto come scelto sopra (dalla centrale o dalla copia del cloud). Solo per Risco Cloud."
             }
           },
           "zone_groups_section": {

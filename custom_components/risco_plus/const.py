@@ -79,6 +79,9 @@ CONF_PERIMETER_ZONES = "perimeter_zones"
 CONF_ZONE_GROUPS = "zone_groups"
 # Legge stato ed eventi dalla copia del cloud invece di interrogare la centrale.
 CONF_CLOUD_CACHE = "read_from_cloud_cache"
+# Aggiornamenti in tempo reale: Risco Cloud avvisa quando lo stato cambia (SSE)
+# e solo allora Home Assistant rilegge lo stato (dalla centrale o dalla copia).
+CONF_CLOUD_PUSH = "cloud_push_updates"
 
 # Nomi dei gruppi, una riga per gruppo: "B: Balconi".
 CONF_GROUP_NAMES = "group_names"
@@ -113,6 +116,7 @@ DEFAULT_EXTRA_OPTIONS = {
     CONF_ZONE_GROUPS: "",
     CONF_AUTO_BYPASS: False,
     CONF_CLOUD_CACHE: False,
+    CONF_CLOUD_PUSH: False,
     CONF_NOTIFY: False,
     **{key: [] for key in CONF_GROUP_ZONES.values()},
 }
@@ -162,3 +166,12 @@ COMMAND_RETRY_DELAY = 4
 # Intervallo di lettura degli eventi dal cloud (secondi)
 EVENTS_INTERVAL = 60
 EVENTS_INTERVAL_CLOUD_CACHE = 120
+# Aggiornamenti in tempo reale (CONF_CLOUD_PUSH)
+# lettura di sicurezza anche col push attivo (secondi), se un avviso va perso
+PUSH_FALLBACK_INTERVAL = 300
+# senza nessun messaggio per tanto tempo la connessione viene riaperta (secondi)
+PUSH_READ_TIMEOUT = 600
+# attesa massima tra un tentativo di riconnessione e l'altro (secondi)
+PUSH_MAX_RECONNECT_DELAY = 60
+# attesa minima tra due letture dello stato chieste dal push (secondi)
+PUSH_REFRESH_COOLDOWN = 1

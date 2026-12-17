@@ -42,7 +42,11 @@ from .const import (
     SYSTEM_UPDATE_SIGNAL,
     TYPE_LOCAL,
 )
-from .coordinator import RiscoDataUpdateCoordinator, RiscoEventsDataUpdateCoordinator
+from .coordinator import (
+    RiscoDataUpdateCoordinator,
+    RiscoEventsDataUpdateCoordinator,
+    use_cloud_push,
+)
 from .migrate import async_migrate_from_core
 from .models import CloudData, LocalData, RiscoConfigEntry, RiscoData
 from .services import async_setup_services
@@ -190,6 +194,14 @@ async def _async_setup_cloud_entry(
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await events_coordinator.async_refresh()
+
+    # Risco Plus: real-time updates from Risco Cloud (optional)
+    if use_cloud_push(entry):
+        from .push import RiscoCloudPushListener  # noqa: PLC0415
+
+        RiscoCloudPushListener(
+            hass, entry, risco, coordinator, events_coordinator
+        ).start()
 
     return True
 

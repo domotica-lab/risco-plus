@@ -137,7 +137,8 @@
               "open_zones_mode": "When zones are open at arming",
               "persistent_notifications": "Also show a Home Assistant notification",
               "perimeter_zones": "Zones chosen",
-              "read_from_cloud_cache": "Read state from the Risco Cloud copy (for old IP modules)"
+              "read_from_cloud_cache": "Read state from the Risco Cloud copy (for old IP modules)",
+              "cloud_push_updates": "Real-time updates from Risco Cloud (test)"
             },
             "data_description": {
               "custom_code": "If set, only this code works (instead of the integration PIN) and it is always required to disarm.",
@@ -146,7 +147,8 @@
               "open_zones_mode": "What to do when a zone is open while arming from Home Assistant (card, alarm panel, automations, voice).",
               "persistent_notifications": "The message on the card is shown anyway. The events risco_arming_refused and risco_zones_bypassed are always sent, for your own automations.",
               "perimeter_zones": "Used only by the last two choices above. Not needed for \"Don't arm and notify, if a zone of the groups...\": every zone is checked.",
-              "read_from_cloud_cache": "Home Assistant stops querying the panel on every update. Use it if the iRISCO app shows connection errors while Home Assistant is running."
+              "read_from_cloud_cache": "Home Assistant stops querying the panel on every update. Use it if the iRISCO app shows connection errors while Home Assistant is running.",
+              "cloud_push_updates": "Risco Cloud warns Home Assistant as soon as something changes, instead of waiting for the next read. The state is then read as set above (from the panel or the cloud copy). Only for Risco Cloud."
             }
           },
           "zone_groups_section": {

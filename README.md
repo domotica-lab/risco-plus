@@ -41,6 +41,7 @@ usavi, ne copia account, opzioni e nomi delle entità.
 | **Codice personale** per inserire/disinserire da HA | Opzioni → Risco Plus | vale **solo** questo codice, non il PIN dell'integrazione |
 | **Codice errato**: messaggio immediato | sempre attivo | |
 | **Lettura dalla copia di Risco Cloud** | Opzioni → Risco Plus | per moduli IP vecchi: l'app iRISCO non va più in "errore di connessione" |
+| **Aggiornamenti in tempo reale da Risco Cloud** (prova) | Opzioni → Risco Plus | il cloud avvisa appena cambia qualcosa: i sensori si aggiornano subito senza letture continue |
 | **Nuovi tentativi se la centrale è occupata** (Risco Cloud, codice 52) | sempre attiva | 3 tentativi, poi un messaggio chiaro |
 | **Scheda per la plancia** inclusa | sempre attiva | si carica da sola, nessuna risorsa da aggiungere |
 | **Italiano** in opzioni, menu e messaggi | sempre attivo | |
@@ -124,6 +125,12 @@ La prima volta il sito *my.home-assistant.io* chiede l'indirizzo del tuo Home As
   - **Leggi lo stato dalla copia di Risco Cloud**: consigliato con moduli IP vecchi, oppure se
     l'app iRISCO dà errori mentre Home Assistant è acceso. Lo stato si aggiorna con
     l'intervallo impostato (predefinito 30 s); i comandi vanno sempre alla centrale.
+  - **Aggiornamenti in tempo reale da Risco Cloud** (prova, solo Risco Cloud): Home Assistant
+    resta collegato a Risco Cloud, che lo avvisa appena cambia qualcosa (un sensore, un
+    inserimento). Solo allora lo stato viene riletto, nel modo scelto sopra (dalla centrale o
+    dalla copia del cloud). Così i sensori di movimento si vedono subito e non servono letture
+    ogni pochi secondi. Con l'opzione accesa la lettura normale resta come sicurezza, ma al
+    massimo ogni 5 minuti. Se il collegamento si interrompe, si riapre da solo.
 
 Dopo la prima schermata ce ne sono due per le **modalità**:
 1. **Stati Risco → stati di Home Assistant**: lo stato da mostrare per Totale, Parziale e
