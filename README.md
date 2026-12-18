@@ -40,8 +40,9 @@ usavi, ne copia account, opzioni e nomi delle entità.
 | **Controllo delle zone aperte** all'inserimento | Opzioni → Risco Plus | non inserisce e avvisa (tutte le zone dei gruppi, senza sceglierle), oppure esclude le zone aperte come l'app iRISCO |
 | **Codice personale** per inserire/disinserire da HA | Opzioni → Risco Plus | vale **solo** questo codice, non il PIN dell'integrazione |
 | **Codice errato**: messaggio immediato | sempre attivo | |
-| **Lettura dalla copia di Risco Cloud** | Opzioni → Risco Plus | per moduli IP vecchi: l'app iRISCO non va più in "errore di connessione" |
-| **Aggiornamenti in tempo reale da Risco Cloud** (prova) | Opzioni → Risco Plus | il cloud avvisa appena cambia qualcosa: i sensori si aggiornano subito senza letture continue |
+| **Lettura dalla copia di Risco Cloud** | Opzioni → Risco Plus | per moduli IP vecchi: l'app iRISCO non va più in "errore di connessione", ma i sensori restano fermi (vedi sotto) |
+| **Aggiornamenti immediati di inserimento/allarme** | Opzioni → Risco Plus | il cloud avvisa subito quando l'allarme viene inserito, disinserito o scatta (non per i sensori) |
+| **Intervallo di lettura minimo 10 s** | sempre attivo | valori più bassi rischiano il blocco da parte di Risco Cloud |
 | **Nuovi tentativi se la centrale è occupata** (Risco Cloud, codice 52) | sempre attiva | 3 tentativi, poi un messaggio chiaro |
 | **Scheda per la plancia** inclusa | sempre attiva | si carica da sola, nessuna risorsa da aggiungere |
 | **Italiano** in opzioni, menu e messaggi | sempre attivo | |
@@ -122,16 +123,21 @@ La prima volta il sito *my.home-assistant.io* chiede l'indirizzo del tuo Home As
   vengono controllate solo le zone dei gruppi che stai inserendo. Una zona non elencata vale
   per **tutti** i gruppi. Con il collegamento locale i gruppi li dà la centrale e non serve.
   Resta anche il vecchio campo di testo (`Finestra cucina: BC`, una riga per zona).
-  - **Leggi lo stato dalla copia di Risco Cloud**: consigliato con moduli IP vecchi, oppure se
-    l'app iRISCO dà errori mentre Home Assistant è acceso. Lo stato si aggiorna con
-    l'intervallo impostato (predefinito 30 s); i comandi vanno sempre alla centrale.
-  - **Aggiornamenti in tempo reale da Risco Cloud** (prova, solo Risco Cloud): Home Assistant
-    resta collegato a Risco Cloud, che lo avvisa appena cambia qualcosa (un sensore, un
-    inserimento). Solo allora lo stato viene riletto, nel modo scelto sopra (dalla centrale o
-    dalla copia del cloud). La lettura normale continua con l'intervallo impostato, quindi
-    se gli avvisi non arrivano non si perde niente. Nei registri compare "Risco Cloud
-    real-time updates connected" quando il collegamento è attivo; se si interrompe, si
-    riapre da solo.
+  - **Leggi lo stato dalla copia di Risco Cloud**: Home Assistant non interroga la centrale
+    ma la copia salvata sul cloud. **Attenzione: la copia non segue i sensori** (porte,
+    finestre, movimento): in Home Assistant restano fermi. Segue invece lo stato
+    dell'allarme (inserito, disinserito, gruppi). Usala solo se l'app iRISCO dà errori di
+    connessione con Home Assistant acceso e i sensori non ti servono. Prima di inserire,
+    il controllo delle zone aperte legge comunque le zone **dalla centrale** (una sola
+    lettura); se la centrale non risponde usa l'ultimo stato noto e lo scrive nei registri.
+  - **Aggiornamenti immediati di inserimento/allarme** (solo Risco Cloud): Home Assistant
+    resta collegato a Risco Cloud, che lo avvisa quando l'allarme viene inserito,
+    disinserito o scatta; allora lo stato viene riletto subito. **Non vale per i sensori**:
+    per quelli il cloud non manda avvisi e conta l'intervallo di lettura. La lettura normale
+    continua comunque. Se il cloud chiude il collegamento (succede ogni tanto), si riapre da
+    solo.
+  - **Intervallo di lettura** (Altre opzioni): minimo 10 secondi. Per avere i sensori
+    abbastanza veloci tieni **spenta** la copia del cloud e metti 15-30 secondi.
 
 Dopo la prima schermata ce ne sono due per le **modalità**:
 1. **Stati Risco → stati di Home Assistant**: lo stato da mostrare per Totale, Parziale e
@@ -189,6 +195,12 @@ Esempio pronto: `esempi/automazione-zone-aperte.yaml`.
 
 ## Limiti noti
 
+- Con **Risco Cloud** i sensori si vedono solo con la lettura periodica: un passaggio molto
+  breve davanti a un sensore di movimento può cadere tra una lettura e l'altra. Per sapere
+  con certezza se c'è qualcuno in una stanza è meglio un sensore di presenza dedicato.
+- Con i **moduli IP vecchi** (es. RW132IP) la centrale accetta una connessione alla volta:
+  leggere spesso dalla centrale può far dare "errore di connessione" all'app iRISCO.
+
 - Con **Risco Cloud** ogni comando apre una sessione con la centrale: per qualche minuto
   dopo un comando da Home Assistant, l'app iRISCO di un altro utente può essere rifiutata
   (e viceversa). Dipende dal cloud Risco e dai moduli IP più vecchi, non da Home Assistant.
@@ -206,7 +218,7 @@ I test sono quelli dell'integrazione di serie (adattati) più quelli delle funzi
 pip install pytest-homeassistant-custom-component "pyrisco>=0.8.1"
 pytest
 ```
-Provati con Home Assistant 2026.2.3 e Python 3.13 (ambiente di test disponibile): 71 test
+Provati con Home Assistant 2026.2.3 e Python 3.13 (ambiente di test disponibile): 75 test
 superati. Su un Home Assistant 2026.10 reale la prova va fatta installando l'integrazione.
 
 ## Icona

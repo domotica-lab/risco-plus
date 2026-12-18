@@ -23,6 +23,7 @@ from .const import (
     CONF_CLOUD_CACHE,
     CONF_CLOUD_PUSH,
     DEFAULT_SCAN_INTERVAL,
+    MIN_SCAN_INTERVAL,
     DOMAIN,
     EVENTS_INTERVAL,
     EVENTS_INTERVAL_CLOUD_CACHE,
@@ -82,8 +83,9 @@ class RiscoDataUpdateCoordinator(DataUpdateCoordinator[Alarm]):
     ) -> None:
         """Initialize global risco data updater."""
         self.risco = risco
-        scan_interval = config_entry.options.get(
-            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
+        scan_interval = max(
+            config_entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+            MIN_SCAN_INTERVAL,
         )
         # Risco Plus: push updates only add immediate reads, polling stays as set
         push = use_cloud_push(config_entry)

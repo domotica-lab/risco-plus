@@ -18,6 +18,9 @@ DATA_COORDINATOR = "risco_plus"
 EVENTS_COORDINATOR = "risco_events"
 
 DEFAULT_SCAN_INTERVAL = 30
+# Risco Plus: piu' basso Risco Cloud puo' rifiutare le richieste (vale anche per le
+# opzioni salvate prima, es. 5 s)
+MIN_SCAN_INTERVAL = 10
 DEFAULT_CONCURRENCY = 4
 
 TYPE_LOCAL = "local"

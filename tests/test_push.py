@@ -137,3 +137,44 @@ async def test_push_option_off_by_default(
     """Without the option nothing changes: normal polling, no listener."""
     coordinator = setup_risco_cloud.runtime_data.cloud_data.coordinator
     assert coordinator.update_interval == timedelta(seconds=30)
+
+
+async def _run_until(listener: RiscoCloudPushListener, results: list) -> list[float]:
+    """Run the listener loop over the given _listen outcomes; return the pauses."""
+    import asyncio  # noqa: PLC0415
+
+    outcomes = iter(results)
+    pauses: list[float] = []
+
+    async def listen() -> None:
+        opened, error = next(outcomes)
+        listener._opened = opened
+        if error:
+            raise error
+
+    async def sleep(delay: float) -> None:
+        pauses.append(delay)
+        if len(pauses) == len(results):
+            raise asyncio.CancelledError
+
+    listener._listen = listen
+    with patch("custom_components.risco_plus.push.asyncio.sleep", sleep):
+        with pytest.raises(asyncio.CancelledError):
+            await listener._run()
+    return pauses
+
+
+async def test_closed_stream_reopens_quickly(caplog: pytest.LogCaptureFixture) -> None:
+    """Risco Cloud closing a working stream is normal: reopen at once, no warning."""
+    error = ValueError("Not enough data to satisfy transfer length header.")
+    pauses = await _run_until(_listener(), [(True, error)] * 5)
+    assert pauses == [1] * 5
+    assert "unavailable" not in caplog.text
+
+
+async def test_failing_connection_backs_off(caplog: pytest.LogCaptureFixture) -> None:
+    """A connection that never opens waits longer each time and warns once."""
+    error = ValueError("cannot connect")
+    pauses = await _run_until(_listener(), [(False, error)] * 5)
+    assert pauses == [1, 2, 4, 8, 16]
+    assert caplog.text.count("real-time updates unavailable") == 1

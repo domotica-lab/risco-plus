@@ -125,7 +125,10 @@
               "concurrency": "Maximum concurrent requests in Risco local",
               "scan_interval": "How often to poll Risco Cloud (in seconds)"
             },
-            "name": "More options"
+            "name": "More options",
+            "data_description": {
+              "scan_interval": "At least 10 seconds. Lower is faster for sensors; with old IP modules the iRISCO app may show connection errors more often."
+            }
           },
           "extra_options": {
             "name": "Risco Plus",
@@ -138,7 +141,7 @@
               "persistent_notifications": "Also show a Home Assistant notification",
               "perimeter_zones": "Zones chosen",
               "read_from_cloud_cache": "Read state from the Risco Cloud copy (for old IP modules)",
-              "cloud_push_updates": "Real-time updates from Risco Cloud (test)"
+              "cloud_push_updates": "Instant arm/alarm updates from Risco Cloud"
             },
             "data_description": {
               "custom_code": "If set, only this code works (instead of the integration PIN) and it is always required to disarm.",
@@ -147,8 +150,8 @@
               "open_zones_mode": "What to do when a zone is open while arming from Home Assistant (card, alarm panel, automations, voice).",
               "persistent_notifications": "The message on the card is shown anyway. The events risco_arming_refused and risco_zones_bypassed are always sent, for your own automations.",
               "perimeter_zones": "Used only by the last two choices above. Not needed for \"Don't arm and notify, if a zone of the groups...\": every zone is checked.",
-              "read_from_cloud_cache": "Home Assistant stops querying the panel on every update. Use it if the iRISCO app shows connection errors while Home Assistant is running.",
-              "cloud_push_updates": "Risco Cloud warns Home Assistant as soon as something changes, instead of waiting for the next read. The state is then read as set above (from the panel or the cloud copy). Only for Risco Cloud."
+              "read_from_cloud_cache": "Home Assistant does not query the panel: it reads the copy saved in Risco Cloud. Warning: the copy does NOT follow the sensors (doors, windows, motion), which stay unchanged. Use it only if the iRISCO app shows connection errors and you do not need the sensors. Before arming, zones are still read from the panel.",
+              "cloud_push_updates": "Risco Cloud tells Home Assistant as soon as the alarm is armed, disarmed or triggered. It does not cover sensors: for them the read interval applies (More options). Risco Cloud only."
             }
           },
           "zone_groups_section": {

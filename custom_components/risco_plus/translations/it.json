@@ -125,6 +125,9 @@
             "data": {
               "concurrency": "Richieste contemporanee massime (Risco locale)",
               "scan_interval": "Ogni quanto interrogare Risco Cloud (secondi)"
+            },
+            "data_description": {
+              "scan_interval": "Minimo 10 secondi. Più è basso, più i sensori sono veloci; con moduli IP vecchi l'app iRISCO può dare più spesso errori di connessione."
             }
           },
           "extra_options": {
@@ -138,7 +141,7 @@
               "persistent_notifications": "Mostra anche una notifica in Home Assistant",
               "perimeter_zones": "Zone scelte",
               "read_from_cloud_cache": "Leggi lo stato dalla copia di Risco Cloud (per moduli IP vecchi)",
-              "cloud_push_updates": "Aggiornamenti in tempo reale da Risco Cloud (prova)"
+              "cloud_push_updates": "Aggiornamenti immediati di inserimento/allarme da Risco Cloud"
             },
             "data_description": {
               "custom_code": "Se compilato, vale solo questo codice (al posto del PIN dell'integrazione) e viene sempre chiesto per disinserire.",
@@ -147,8 +150,8 @@
               "open_zones_mode": "Cosa fare se una zona è aperta quando si inserisce da Home Assistant (scheda, pannello allarme, automazioni, voce).",
               "persistent_notifications": "Il messaggio sulla scheda compare comunque. Gli eventi risco_arming_refused e risco_zones_bypassed partono sempre, per le tue automazioni.",
               "perimeter_zones": "Servono solo per le ultime due scelte qui sopra. Con \"Non inserire e avvisa, se è aperta una zona dei gruppi\" non serve sceglierle: vengono controllate tutte.",
-              "read_from_cloud_cache": "Home Assistant smette di interrogare la centrale a ogni aggiornamento. Usalo se l'app iRISCO dà errori di connessione mentre Home Assistant è acceso.",
-              "cloud_push_updates": "Risco Cloud avvisa Home Assistant appena qualcosa cambia, invece di aspettare la lettura successiva. Lo stato viene poi letto come scelto sopra (dalla centrale o dalla copia del cloud). Solo per Risco Cloud."
+              "read_from_cloud_cache": "Home Assistant non interroga la centrale: legge la copia salvata su Risco Cloud. Attenzione: la copia NON segue i sensori (porte, finestre, movimento), che restano fermi. Usalo solo se l'app iRISCO dà errori di connessione e i sensori non ti servono. Prima di inserire, le zone vengono comunque lette dalla centrale.",
+              "cloud_push_updates": "Risco Cloud avvisa Home Assistant appena l'allarme viene inserito, disinserito o va in allarme. Non vale per i sensori: per quelli conta l'intervallo di lettura (Altre opzioni). Solo per Risco Cloud."
             }
           },
           "zone_groups_section": {

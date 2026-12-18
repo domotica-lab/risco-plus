@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable
 import logging
 from typing import Any, override
 
-from pyrisco import OperationError
+from pyrisco import CannotConnectError, OperationError, UnauthorizedError
 from pyrisco.common import Partition, Zone
 from pyrisco.local.partition import Partition as LocalPartition
 import voluptuous as vol
@@ -527,12 +527,42 @@ class RiscoCloudAlarm(RiscoAlarm, RiscoCloudEntity):
 
     @override
     async def _current_zones(self) -> list[Zone]:
-        """Fresh zones; when reading live, give the panel time before a command."""
-        await self.coordinator.async_refresh()
-        if not use_cloud_cache(self.coordinator.config_entry):
-            await asyncio.sleep(2)
-        data = self.coordinator.data
-        return list(data.zones.values()) if data else []
+        """Fresh zones, read from the panel; then give it time before a command.
+
+        The Risco Cloud copy does not follow the zones (doors, windows, motion):
+        with "read from the cloud copy" the zones are read once from the panel,
+        only here, just before arming.
+        """
+        if use_cloud_cache(self.coordinator.config_entry):
+            try:
+                alarm = await self._risco.get_state()
+                zones = list(alarm.zones.values())
+                if getattr(alarm, "assumed_control_panel_state", False) is True:
+                    # the panel did not answer: Risco Cloud gave its own copy
+                    _LOGGER.warning(
+                        "The panel did not answer before arming: open zones are "
+                        "checked on the last state known by Risco Cloud"
+                    )
+            except (
+                CannotConnectError,
+                UnauthorizedError,
+                OperationError,
+                KeyError,
+                TypeError,
+            ) as error:
+                _LOGGER.warning(
+                    "Could not read the zones from the panel before arming (%s): "
+                    "using the last known state",
+                    error,
+                )
+                data = self.coordinator.data
+                zones = list(data.zones.values()) if data else []
+        else:
+            await self.coordinator.async_refresh()
+            data = self.coordinator.data
+            zones = list(data.zones.values()) if data else []
+        await asyncio.sleep(2)
+        return zones
 
     @override
     async def _call_alarm_method(self, method: str, *args: Any) -> None:
